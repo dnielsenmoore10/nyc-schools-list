@@ -436,10 +436,7 @@ export default function Home() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
           {/* LEFT COLUMN */}
           <div className="space-y-6">
-            <Card
-              title="Student Profile and Lottery"
-              subtitle="Paste a lottery code or use the slider. The two stay in sync. Lower percentile means better odds."
-            >
+            <Card title="About You">
               <div className="space-y-4">
                 <div>
                   <label htmlFor="lottery-hex" className="mb-1 block text-sm font-medium">
@@ -519,14 +516,7 @@ export default function Home() {
                     </div>
                   ) : null}
                 </div>
-              </div>
-            </Card>
-
-            <Card
-              title="Student Fit and Criteria"
-              subtitle="Tell us what matters. These choices drive each Match Score."
-            >
-              <div className="space-y-4">
+                <div className="mt-6 space-y-4">
                 <div>
                   <p className="mb-2 text-sm font-medium">Interests</p>
                   <div className="flex flex-wrap gap-2">
@@ -633,6 +623,7 @@ export default function Home() {
                   </p>
                 </div>
               </div>
+            </div>
             </Card>
 
             {/* School explorer */}
@@ -799,7 +790,6 @@ export default function Home() {
             {/* Ranked list */}
             <Card
               title="My Ranked List"
-              subtitle="Unlimited programs. Rank in true preference order."
               action={
                 rankedSchools.length >= MILESTONE ? (
                   <Badge tone={ODDS_TONE.Likely}>Milestone: {MILESTONE}+ programs</Badge>
@@ -807,9 +797,7 @@ export default function Home() {
               }
             >
               {rankedSchools.length === 0 ? (
-                <p className="text-sm text-stone-600">
-                  Nothing ranked yet. Add programs from the explorer or the top matches.
-                </p>
+                <p className="text-sm text-stone-600">Add schools to your ranked list.</p>
               ) : (
                 <ol className="space-y-3">
                   {listEval.evaluations.map((item, index) => {
