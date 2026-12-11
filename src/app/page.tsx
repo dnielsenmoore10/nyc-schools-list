@@ -187,6 +187,8 @@ export default function Home() {
 
   // List and explorer
   const [rankedIds, setRankedIds] = useState<string[]>([]);
+  const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
+  const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [boroughFilter, setBoroughFilter] = useState<BoroughFilter>('All');
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('All');
   const [view, setView] = useState<ViewMode>('list');
@@ -330,14 +332,21 @@ export default function Home() {
     setRankedIds((previous) => previous.filter((item) => item !== id));
   };
 
-  const moveSchool = (index: number, direction: -1 | 1) => {
+  const handleDrop = (dropIndex: number) => {
+    if (draggedIndex === null || draggedIndex === dropIndex) {
+      setDraggedIndex(null);
+      setDragOverIndex(null);
+      return;
+    }
+
     setRankedIds((previous) => {
-      const target = index + direction;
-      if (target < 0 || target >= previous.length) return previous;
       const next = [...previous];
-      [next[index], next[target]] = [next[target], next[index]];
+      const [movedId] = next.splice(draggedIndex, 1);
+      next.splice(dropIndex, 0, movedId);
       return next;
     });
+    setDraggedIndex(null);
+    setDragOverIndex(null);
   };
 
   const handleHexChange = (value: string) => {
@@ -808,9 +817,30 @@ export default function Home() {
                     return (
                       <li
                         key={school.id}
-                        className="rounded-xl border border-stone-200 bg-stone-50 p-3"
+                        draggable
+                        onDragStart={() => setDraggedIndex(index)}
+                        onDragOver={(event) => {
+                          event.preventDefault();
+                          setDragOverIndex(index);
+                        }}
+                        onDrop={(event) => {
+                          event.preventDefault();
+                          handleDrop(index);
+                        }}
+                        onDragEnd={() => {
+                          setDraggedIndex(null);
+                          setDragOverIndex(null);
+                        }}
+                        className={`cursor-grab rounded-xl border bg-stone-50 p-3 ${dragOverIndex === index && draggedIndex !== index ? 'border-orange-500' : 'border-stone-200'}`}
                       >
                         <div className="flex items-start gap-3">
+                          <span
+                            aria-hidden="true"
+                            title="Drag to reorder"
+                            className="flex h-7 w-7 shrink-0 items-center justify-center text-base leading-none text-stone-400"
+                          >
+                            ⋮⋮
+                          </span>
                           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-600 text-sm font-bold text-white">
                             {index + 1}
                           </span>
@@ -835,29 +865,11 @@ export default function Home() {
                           <div className="flex shrink-0 gap-1">
                             <button
                               type="button"
-                              aria-label={`Move ${school.name} up`}
-                              disabled={index === 0}
-                              onClick={() => moveSchool(index, -1)}
-                              className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm text-stone-700 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              ↑
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Move ${school.name} down`}
-                              disabled={index === listEval.evaluations.length - 1}
-                              onClick={() => moveSchool(index, 1)}
-                              className="rounded-md border border-stone-300 bg-white px-2 py-1 text-sm text-stone-700 hover:bg-stone-100 disabled:cursor-not-allowed disabled:opacity-40"
-                            >
-                              ↓
-                            </button>
-                            <button
-                              type="button"
                               aria-label={`Remove ${school.name}`}
                               onClick={() => removeSchool(school.id)}
                               className="rounded-md border border-rose-200 bg-white px-2 py-1 text-sm text-rose-700 hover:bg-rose-50"
                             >
-                              ✕
+                              ×
                             </button>
                           </div>
                         </div>
