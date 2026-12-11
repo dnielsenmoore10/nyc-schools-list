@@ -544,9 +544,6 @@ export default function Home() {
                 <div className="mt-6 space-y-4">
                 <div>
                   <p className="mb-2 text-sm font-medium">Interests</p>
-                  <p className="mb-2 text-xs text-stone-500">
-                    Click to cycle: Don't Care · Nice-to-Have · Must-Have
-                  </p>
                   <div className="flex flex-wrap gap-2">
                     {ALL_TAGS.map((tag) => {
                       const level = interestLevels[tag] ?? 'none';
