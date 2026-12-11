@@ -29,7 +29,8 @@ export interface School {
 }
 
 export interface StudentPreferences {
-  selectedTags: string[];
+  selectedTags?: string[];
+  interestLevels?: Record<string, 'none' | 'nice' | 'must'>;
   sizePref: SizePreference;
   maxCommuteMinutes: number;
   commuteMinutes?: number | null;
@@ -189,18 +190,42 @@ function sizeCategory(enrollment: number): Exclude<SizePreference, 'Any'> {
 export function calculateMatchScore(school: School, prefs: StudentPreferences): MatchScore {
   const reasons: string[] = [];
 
-  // Interests: up to 60 points (50 if none selected).
-  let tagPoints = 50;
-  if (prefs.selectedTags.length > 0) {
-    const overlap = prefs.selectedTags.filter((tag) => school.tags.includes(tag));
-    tagPoints = (overlap.length / prefs.selectedTags.length) * 60;
-    if (overlap.length > 0) {
-      reasons.push(
-        `Matches ${overlap.length} of ${prefs.selectedTags.length} interests: ${overlap.join(', ')}`
-      );
-    } else {
-      reasons.push('Does not match your selected interests');
-    }
+  // Interests: up to 60 points (35 if none selected).
+  let tagPoints = 35;
+  const activeLevels = Object.entries(prefs.interestLevels ?? {}).filter(
+    ([, level]) => level === 'nice' || level === 'must'
+  );
+  const weightedTags =
+    activeLevels.length > 0
+      ? activeLevels
+      : (prefs.selectedTags ?? []).map((tag) => [tag, 'nice'] as const);
+
+  if (weightedTags.length > 0) {
+    const totalWeight = weightedTags.reduce((sum, [, level]) => {
+      return sum + (level === 'must' ? 2.5 : 1);
+    }, 0);
+    const matchedWeight = weightedTags.reduce((sum, [tag, level]) => {
+      return sum + (school.tags.includes(tag) ? (level === 'must' ? 2.5 : 1) : 0);
+    }, 0);
+    tagPoints = 60 * (matchedWeight / totalWeight);
+
+    const matchedNice = weightedTags
+      .filter(([tag, level]) => level === 'nice' && school.tags.includes(tag))
+      .map(([tag]) => tag);
+    const missedNice = weightedTags
+      .filter(([tag, level]) => level === 'nice' && !school.tags.includes(tag))
+      .map(([tag]) => tag);
+    const matchedMust = weightedTags
+      .filter(([tag, level]) => level === 'must' && school.tags.includes(tag))
+      .map(([tag]) => tag);
+    const missedMust = weightedTags
+      .filter(([tag, level]) => level === 'must' && !school.tags.includes(tag))
+      .map(([tag]) => tag);
+
+    if (matchedMust.length > 0) reasons.push(`Matches must-have interests: ${matchedMust.join(', ')}`);
+    if (missedMust.length > 0) reasons.push(`Missing must-have interests: ${missedMust.join(', ')}`);
+    if (matchedNice.length > 0) reasons.push(`Matches nice-to-have interests: ${matchedNice.join(', ')}`);
+    if (missedNice.length > 0) reasons.push(`Missing nice-to-have interests: ${missedNice.join(', ')}`);
   }
 
   // Size: up to 20 points.

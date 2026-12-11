@@ -177,7 +177,8 @@ export default function Home() {
   const [gpaInput, setGpaInput] = useState('');
 
   // Fit preferences
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
+  type InterestLevel = 'none' | 'nice' | 'must';
+  const [interestLevels, setInterestLevels] = useState<Record<string, InterestLevel>>({});
   const [sizePref, setSizePref] = useState<SizePreference>('Any');
   const [maxCommute, setMaxCommute] = useState(DEFAULT_MAX_COMMUTE);
   const [home, setHome] = useState<HomeLocation | null>(null);
@@ -253,12 +254,12 @@ export default function Home() {
 
   const prefsFor = useCallback(
     (school: School): StudentPreferences => ({
-      selectedTags,
+      interestLevels,
       sizePref,
       maxCommuteMinutes: maxCommute,
       commuteMinutes: commuteById[school.id],
     }),
-    [selectedTags, sizePref, maxCommute, commuteById]
+    [interestLevels, sizePref, maxCommute, commuteById]
   );
 
   const matchById = useMemo(() => {
@@ -371,10 +372,13 @@ export default function Home() {
     setHex(percentileToMockHex(rounded));
   };
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags((previous) =>
-      previous.includes(tag) ? previous.filter((item) => item !== tag) : [...previous, tag]
-    );
+  const toggleInterest = (tag: string) => {
+    setInterestLevels((previous) => {
+      const current = previous[tag] ?? 'none';
+      const next: InterestLevel =
+        current === 'none' ? 'nice' : current === 'nice' ? 'must' : 'none';
+      return { ...previous, [tag]: next };
+    });
   };
 
   const pickSuggestion = (suggestion: HomeLocation) => {
@@ -396,7 +400,7 @@ export default function Home() {
     setHex(SAMPLE.hex);
     setPercentile(SAMPLE.percentile);
     setGpaInput(SAMPLE.gpa);
-    setSelectedTags(SAMPLE.tags);
+    setInterestLevels({ STEM: 'nice', 'Project-Based': 'nice' });
     setSizePref(SAMPLE.size);
     setMaxCommute(SAMPLE.maxCommute);
     setHome(SAMPLE_HOME);
@@ -410,7 +414,7 @@ export default function Home() {
     setHex('');
     setPercentile(DEFAULT_PERCENTILE);
     setGpaInput('');
-    setSelectedTags([]);
+    setInterestLevels({});
     setSizePref('Any');
     setMaxCommute(DEFAULT_MAX_COMMUTE);
     setHome(null);
@@ -540,22 +544,37 @@ export default function Home() {
                 <div className="mt-6 space-y-4">
                 <div>
                   <p className="mb-2 text-sm font-medium">Interests</p>
+                  <p className="mb-2 text-xs text-stone-500">
+                    Click to cycle: Don't Care · Nice-to-Have · Must-Have
+                  </p>
                   <div className="flex flex-wrap gap-2">
                     {ALL_TAGS.map((tag) => {
-                      const active = selectedTags.includes(tag);
+                      const level = interestLevels[tag] ?? 'none';
                       return (
                         <button
                           key={tag}
                           type="button"
-                          aria-pressed={active}
-                          onClick={() => toggleTag(tag)}
-                          className={`rounded-full border px-3 py-1 text-sm transition ${
-                            active
+                          aria-pressed={level !== 'none'}
+                          onClick={() => toggleInterest(tag)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition ${
+                            level === 'must'
                               ? 'border-orange-600 bg-orange-600 text-white'
-                              : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
+                              : level === 'nice'
+                                ? 'border-orange-300 bg-orange-50 text-orange-800'
+                                : 'border-stone-300 bg-white text-stone-700 hover:bg-stone-50'
                           }`}
                         >
-                          {tag}
+                          <span>{tag}</span>
+                          {level === 'nice' ? (
+                            <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-orange-800">
+                              Nice
+                            </span>
+                          ) : null}
+                          {level === 'must' ? (
+                            <span className="rounded-full bg-white/20 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              Must-Have
+                            </span>
+                          ) : null}
                         </button>
                       );
                     })}
