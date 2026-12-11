@@ -8,12 +8,10 @@ import {
   calculateMatchScore,
   estimateCommuteMinutes,
   evaluateRankedList,
-  getRecommendedSchools,
   parseLotteryHex,
   percentileToMockHex,
   type ListEvaluation,
   type OddsLabel,
-  type RecommendedSchool,
   type School,
   type SchoolEvaluation,
   type SizePreference,
@@ -192,7 +190,6 @@ export default function Home() {
   const [boroughFilter, setBoroughFilter] = useState<BoroughFilter>('All');
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('All');
   const [view, setView] = useState<ViewMode>('list');
-  const [shuffleCount, setShuffleCount] = useState(0);
 
   const gpa = useMemo(() => parseGpa(gpaInput), [gpaInput]);
   const hexInvalid = hex.trim() !== '' && parseLotteryHex(hex) === null;
@@ -293,38 +290,6 @@ export default function Home() {
     return result;
   }, [listEval]);
 
-  // Recommendations: scored per school so each one uses its own commute time.
-  const recommendations = useMemo(() => {
-    const needsSafety = listEval.isScreenedOnly || !listEval.hasLikelySchool;
-    const rankedSet = new Set(rankedIds);
-    const results = SCHOOLS.filter((school) => !rankedSet.has(school.id))
-      .map(
-        (school) =>
-          getRecommendedSchools([school], rankedSchools, percentile, prefsFor(school), gpa, 1)[0]
-      )
-      .filter((item): item is RecommendedSchool => item !== undefined);
-
-    const isSafety = (item: RecommendedSchool): boolean =>
-      item.school.method !== 'Screened' && item.odds === 'Likely';
-
-    return results.sort((a, b) => {
-      if (needsSafety) {
-        const difference = Number(isSafety(b)) - Number(isSafety(a));
-        if (difference !== 0) return difference;
-      }
-      return b.matchScore - a.matchScore;
-    });
-  }, [listEval, rankedIds, rankedSchools, percentile, gpa, prefsFor]);
-
-  const topThree = useMemo(() => {
-    const pool = recommendations.slice(0, 9);
-    if (pool.length <= 3) return pool;
-    const start = (shuffleCount * 3) % pool.length;
-    return [0, 1, 2].map((offset) => pool[(start + offset) % pool.length]);
-  }, [recommendations, shuffleCount]);
-
-  const bannerRecommendation = recommendations[0] ?? null;
-
   const filteredSchools = useMemo(
     () =>
       SCHOOLS.filter(
@@ -355,7 +320,6 @@ export default function Home() {
       );
     }
   }
-  const hasGap = rankedSchools.length === 0 || warnings.length > 0;
 
   // Handlers
   const addSchool = useCallback((id: string) => {
@@ -420,7 +384,6 @@ export default function Home() {
     setAddressText(SAMPLE_HOME.label);
     setSuggestions([]);
     setRankedIds(SAMPLE.ranked);
-    setShuffleCount(0);
   };
 
   const resetAll = () => {
@@ -438,7 +401,6 @@ export default function Home() {
     setBoroughFilter('All');
     setMethodFilter('All');
     setView('list');
-    setShuffleCount(0);
   };
 
   const inputClass =
@@ -447,26 +409,6 @@ export default function Home() {
     'rounded-lg bg-orange-600 px-3 py-1.5 text-sm font-semibold text-white hover:bg-orange-700 focus:outline-none focus:ring-2 focus:ring-orange-300';
   const secondaryButton =
     'rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm font-medium text-stone-700 hover:bg-stone-50 focus:outline-none focus:ring-2 focus:ring-orange-200';
-
-  const renderRecommendation = (item: RecommendedSchool) => (
-    <li
-      key={item.school.id}
-      className="flex flex-col justify-between gap-2 rounded-xl border border-orange-200 bg-white p-3"
-    >
-      <div>
-        <p className="text-sm font-semibold text-stone-900">{item.school.name}</p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <Badge tone={NEUTRAL_TONE}>{item.school.method}</Badge>
-          <Badge tone={SCORE_TONE}>Match {item.matchScore}</Badge>
-          <Badge tone={ODDS_TONE[item.odds]}>{item.odds}</Badge>
-        </div>
-        <p className="mt-2 text-xs leading-relaxed text-stone-600">{item.reason}</p>
-      </div>
-      <button type="button" className={primaryButton} onClick={() => addSchool(item.school.id)}>
-        + Add
-      </button>
-    </li>
-  );
 
   return (
     <main className="min-h-screen bg-[#fbf8f3] text-stone-800">
@@ -693,27 +635,6 @@ export default function Home() {
               </div>
             </Card>
 
-            {/* Top 3 matches */}
-            <section className="rounded-2xl border border-orange-200 bg-orange-50 p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="text-base font-semibold text-stone-900">Top 3 Matches for You</h2>
-                {recommendations.length > 3 ? (
-                  <button
-                    type="button"
-                    onClick={() => setShuffleCount((count) => count + 1)}
-                    className="text-sm font-medium text-orange-700 underline-offset-2 hover:underline"
-                  >
-                    Shuffle
-                  </button>
-                ) : null}
-              </div>
-              {topThree.length > 0 ? (
-                <ul className="grid gap-3 sm:grid-cols-3">{topThree.map(renderRecommendation)}</ul>
-              ) : (
-                <p className="text-sm text-stone-600">Every program is already on your list.</p>
-              )}
-            </section>
-
             {/* School explorer */}
             <Card
               title="School Explorer"
@@ -872,15 +793,6 @@ export default function Home() {
                     </li>
                   ))}
                 </ul>
-              ) : null}
-
-              {hasGap && bannerRecommendation ? (
-                <div className="mt-4">
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-orange-700">
-                    Quick fix for this gap
-                  </p>
-                  <ul>{renderRecommendation(bannerRecommendation)}</ul>
-                </div>
               ) : null}
             </section>
 
