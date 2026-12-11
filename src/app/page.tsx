@@ -191,7 +191,13 @@ export default function Home() {
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   const [boroughFilter, setBoroughFilter] = useState<BoroughFilter>('All');
   const [methodFilter, setMethodFilter] = useState<MethodFilter>('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(25);
   const [view, setView] = useState<ViewMode>('list');
+
+  useEffect(() => {
+    setVisibleCount(25);
+  }, [searchQuery, boroughFilter, methodFilter]);
 
   const gpa = useMemo(() => parseGpa(gpaInput), [gpaInput]);
   const hexInvalid = hex.trim() !== '' && parseLotteryHex(hex) === null;
@@ -292,15 +298,19 @@ export default function Home() {
     return result;
   }, [listEval]);
 
-  const filteredSchools = useMemo(
-    () =>
-      SCHOOLS.filter(
-        (school) =>
-          (boroughFilter === 'All' || school.borough === boroughFilter) &&
-          (methodFilter === 'All' || school.method === methodFilter)
-      ).sort((a, b) => matchById[b.id] - matchById[a.id]),
-    [boroughFilter, methodFilter, matchById]
-  );
+  const filteredSchools = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return SCHOOLS.filter(
+      (school) =>
+        (boroughFilter === 'All' || school.borough === boroughFilter) &&
+        (methodFilter === 'All' || school.method === methodFilter) &&
+        (query === '' ||
+          school.name.toLowerCase().includes(query) ||
+          school.dbn.toLowerCase().includes(query))
+    ).sort((a, b) => matchById[b.id] - matchById[a.id]);
+  }, [boroughFilter, methodFilter, searchQuery, matchById]);
+
+  const visibleSchools = filteredSchools.slice(0, visibleCount);
 
   const confidence = overallConfidence(listEval);
 
@@ -409,6 +419,8 @@ export default function Home() {
     setRankedIds([]);
     setBoroughFilter('All');
     setMethodFilter('All');
+    setSearchQuery('');
+    setVisibleCount(25);
     setView('list');
   };
 
@@ -663,7 +675,7 @@ export default function Home() {
                 </div>
               }
             >
-              <div className="mb-4 grid gap-3 sm:grid-cols-2">
+              <div className="mb-4 grid gap-3 sm:grid-cols-3">
                 <div>
                   <label htmlFor="borough-filter" className="mb-1 block text-xs font-medium">
                     Borough
@@ -698,20 +710,52 @@ export default function Home() {
                     ))}
                   </select>
                 </div>
+                <div>
+                  <label htmlFor="school-search" className="mb-1 block text-xs font-medium">
+                    Search
+                  </label>
+                  <input
+                    id="school-search"
+                    type="search"
+                    value={searchQuery}
+                    onChange={(event) => setSearchQuery(event.target.value)}
+                    placeholder="Name or DBN"
+                    className={inputClass}
+                  />
+                </div>
               </div>
+
+              {(boroughFilter !== 'All' || methodFilter !== 'All' || searchQuery.trim() !== '') ? (
+                <div className="mb-4 flex justify-end">
+                  <button
+                    type="button"
+                    className="text-xs font-medium text-orange-700 hover:underline"
+                    onClick={() => {
+                      setBoroughFilter('All');
+                      setMethodFilter('All');
+                      setSearchQuery('');
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ) : null}
 
               {view === 'map' ? (
                 <SchoolMap
                   rankedOdds={rankedOdds}
                   matchScores={matchById}
                   home={home}
+                  schools={filteredSchools}
                   onAdd={addSchool}
                 />
               ) : filteredSchools.length === 0 ? (
                 <p className="text-sm text-stone-600">No programs match these filters.</p>
               ) : (
-                <ul className="divide-y divide-stone-100">
-                  {filteredSchools.map((school) => {
+                <div>
+                  <div className="max-h-[640px] overflow-y-auto pr-1">
+                    <ul className="divide-y divide-stone-100">
+                      {visibleSchools.map((school) => {
                     const evaluation = evalById[school.id];
                     const requirement = requirementLabel(school.extraRequirement);
                     const isRanked = rankedIds.includes(school.id);
@@ -755,8 +799,19 @@ export default function Home() {
                         )}
                       </li>
                     );
-                  })}
-                </ul>
+                      })}
+                    </ul>
+                  </div>
+                  {visibleCount < filteredSchools.length ? (
+                    <button
+                      type="button"
+                      className={`${secondaryButton} mt-3 w-full`}
+                      onClick={() => setVisibleCount((count) => count + 25)}
+                    >
+                      Show 25 more
+                    </button>
+                  ) : null}
+                </div>
               )}
             </Card>
           </div>

@@ -15,6 +15,8 @@ export interface HomeLocation {
 }
 
 interface SchoolMapProps {
+  /** Optional subset of schools to show as markers. */
+  schools?: School[];
   /** Odds for schools on the user's ranked list, keyed by school id. Unranked schools are absent. */
   rankedOdds: Record<string, OddsLabel>;
   /** Match score (0-100) for every school, keyed by school id. */
@@ -47,6 +49,7 @@ const LEGEND: { label: string; color: string }[] = [
 ];
 
 export default function SchoolMap({
+  schools = SCHOOLS,
   rankedOdds,
   matchScores,
   home,
@@ -164,7 +167,16 @@ export default function SchoolMap({
       return root;
     };
 
-    SCHOOLS.forEach((school) => {
+    const mapSchools = new Map<string, School>();
+    schools.forEach((school) => mapSchools.set(school.id, school));
+    Object.keys(rankedOdds).forEach((schoolId) => {
+      if (!mapSchools.has(schoolId)) {
+        const rankedSchool = SCHOOLS.find((school) => school.id === schoolId);
+        if (rankedSchool) mapSchools.set(schoolId, rankedSchool);
+      }
+    });
+
+    mapSchools.forEach((school) => {
       const odds = rankedOdds[school.id];
       const color = odds ? ODDS_COLORS[odds] : UNRANKED_COLOR;
       const marker = L.circleMarker([school.lat, school.lng], {
@@ -201,7 +213,7 @@ export default function SchoolMap({
       fitKeyRef.current = fitKey;
       map.fitBounds(L.latLngBounds(points), { padding: [30, 30] });
     }
-  }, [ready, rankedOdds, matchScores, home]);
+  }, [ready, rankedOdds, matchScores, home, schools]);
 
   return (
     <div className={className}>
